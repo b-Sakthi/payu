@@ -289,14 +289,23 @@ Test coverage includes:
 
 ## Screenshots
 
-### Executive Dashboard
-![Executive Dashboard](screenshots/dashboard.png)
+### Main Dashboard
+![Main Dashboard](screenshots/dashboard.png)
+
+### Employee Management
+![Employee Management](screenshots/employees.png)
 
 ### IT Asset Inventory
 ![IT Asset Inventory](screenshots/assets.png)
 
-### Subscriptions & Licenses
-![Subscriptions & Licenses](screenshots/subscriptions.png)
+### Asset Assignment & Lifecycle History
+![Asset Assignment & Lifecycle History](screenshots/asset-assignment.png)
 
-### Technology Expense Analytics
-![Technology Expense Analytics](screenshots/analytics.png)
+### Subscription Management & Renewal Alerts
+![Subscription Management](screenshots/subscriptions.png)
+
+### Expense Analytics
+![Expense Analytics](screenshots/expense-analytics.png)
+
+### Reports & Export Center
+![Reports & Export Center](screenshots/reports.png)
