@@ -8,6 +8,7 @@ import type {
   EmployeeAssetHistory,
   EmployeeDetail,
   PaginatedResponse,
+  ReportsSummary,
   Subscription,
   UpcomingRenewals,
 } from "./types";
@@ -137,4 +138,13 @@ export const api = {
     request<Subscription>(`/subscriptions/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
   renewSubscription: (id: number) =>
     request<Subscription>(`/subscriptions/${id}/renew`, { method: "POST" }),
+
+  // Reports
+  getReportsSummary: (params: { start_date?: string; end_date?: string } = {}) =>
+    request<ReportsSummary>(`/reports/summary${toQuery(params)}`),
+  getExportUrl: (
+    kind: "assets" | "subscriptions" | "expenses",
+    format: "csv" | "pdf",
+    params: { start_date?: string; end_date?: string; status?: string; category?: string } = {}
+  ) => `${API_BASE}/reports/${kind}/export${toQuery({ format, ...params })}`,
 };

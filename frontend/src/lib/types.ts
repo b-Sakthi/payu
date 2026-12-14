@@ -214,3 +214,14 @@ export interface UpcomingRenewals {
   expired_subscriptions: Subscription[];
   expiring_warranties: Asset[];
 }
+
+export interface ReportsSummary {
+  total_assets: number;
+  total_asset_value: string;
+  total_subscriptions: number;
+  active_subscriptions: number;
+  monthly_subscription_spend: string;
+  annual_subscription_spend: string;
+  unused_licenses: number;
+  monthly_unused_license_cost: string;
+}

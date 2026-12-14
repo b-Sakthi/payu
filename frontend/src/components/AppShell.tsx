@@ -8,6 +8,7 @@ import {
   Bell,
   ChevronRight,
   CreditCard,
+  FileSpreadsheet,
   Laptop,
   LayoutDashboard,
   Menu,
@@ -27,6 +28,7 @@ const NAV_ITEMS = [
   { href: "/assets", label: "IT Assets", icon: Laptop },
   { href: "/subscriptions", label: "Subscriptions", icon: CreditCard },
   { href: "/analytics", label: "Expense Analytics", icon: BarChart3 },
+  { href: "/reports", label: "Reports & Export", icon: FileSpreadsheet },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -39,6 +41,7 @@ function getBreadcrumbs(pathname: string): { label: string; href?: string }[] {
     assets: "IT Assets",
     subscriptions: "Subscriptions",
     analytics: "Expense Analytics",
+    reports: "Reports & Export",
     settings: "Settings",
   };
   parts.forEach((part, idx) => {
@@ -58,6 +61,7 @@ function getPageTitle(pathname: string): string {
   if (pathname.startsWith("/subscriptions/")) return "Subscription Details";
   if (pathname.startsWith("/subscriptions")) return "Subscriptions & Licenses";
   if (pathname.startsWith("/analytics")) return "Technology Expense Analytics";
+  if (pathname.startsWith("/reports")) return "Reports & Export Center";
   if (pathname.startsWith("/settings")) return "System Settings";
   return "IT Asset & Subscription Management";
 }
