@@ -2,20 +2,23 @@ from datetime import date, timedelta
 import math
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
 from sqlalchemy import asc, desc, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.database import get_db
-from app.models import Asset, Employee
+from app.models import Asset, AssetStatusHistory, Employee
 from app.schemas import (
     AssetAssignRequest,
     AssetCreate,
     AssetResponse,
+    AssetStatusHistoryResponse,
+    AssetStatusUpdateRequest,
+    AssetUnassignRequest,
     AssetUpdate,
     PaginatedAssetsResponse,
 )
-from app.services.helpers import log_activity, serialize_asset
+from app.services.helpers import log_activity, record_asset_status_change, serialize_asset
 
 router = APIRouter(prefix="/assets", tags=["IT Assets"])
 
@@ -44,6 +47,13 @@ def create_asset(payload: AssetCreate, db: Session = Depends(get_db)):
     )
     db.add(asset)
     db.flush()
+    record_asset_status_change(
+        db,
+        asset_id=asset.id,
+        previous_status=None,
+        new_status="Available",
+        notes="Initial asset registration",
+    )
     log_activity(
         db,
         entity_type="asset",
@@ -174,8 +184,18 @@ def update_asset(asset_pk: int, payload: AssetUpdate, db: Session = Depends(get_
                 detail="Unassign the asset first before changing its status.",
             )
 
+    prev_status = asset.status
     for field, value in update_data.items():
         setattr(asset, field, value)
+
+    if "status" in update_data and update_data["status"] != prev_status:
+        record_asset_status_change(
+            db,
+            asset_id=asset.id,
+            previous_status=prev_status,
+            new_status=update_data["status"],
+            notes="Status updated via asset edit",
+        )
 
     log_activity(
         db,
@@ -216,9 +236,18 @@ def assign_asset(asset_pk: int, payload: AssetAssignRequest, db: Session = Depen
             detail=f"Cannot assign asset to inactive employee '{employee.employee_name}'. Only active employees can receive assets.",
         )
 
+    prev_status = asset.status
     asset.assigned_employee_id = employee.id
     asset.status = "Assigned"
 
+    record_asset_status_change(
+        db,
+        asset_id=asset.id,
+        previous_status=prev_status,
+        new_status="Assigned",
+        changed_by=payload.assigned_by,
+        notes=payload.notes or f"Assigned to {employee.employee_name} ({employee.employee_id})",
+    )
     log_activity(
         db,
         entity_type="asset",
@@ -232,7 +261,11 @@ def assign_asset(asset_pk: int, payload: AssetAssignRequest, db: Session = Depen
 
 
 @router.post("/{asset_pk}/unassign", response_model=AssetResponse)
-def unassign_asset(asset_pk: int, db: Session = Depends(get_db)):
+def unassign_asset(
+    asset_pk: int,
+    payload: Optional[AssetUnassignRequest] = Body(default=None),
+    db: Session = Depends(get_db),
+):
     asset = (
         db.query(Asset)
         .options(joinedload(Asset.assigned_employee))
@@ -249,9 +282,21 @@ def unassign_asset(asset_pk: int, db: Session = Depends(get_db)):
         )
 
     prev_name = asset.assigned_employee.employee_name if asset.assigned_employee else "employee"
+    prev_status = asset.status
     asset.assigned_employee_id = None
     asset.status = "Available"
 
+    returned_by = payload.returned_by if payload else "IT Operations Admin"
+    notes = (payload.notes if payload and payload.notes else None) or f"Returned from {prev_name}"
+
+    record_asset_status_change(
+        db,
+        asset_id=asset.id,
+        previous_status=prev_status,
+        new_status="Available",
+        changed_by=returned_by,
+        notes=notes,
+    )
     log_activity(
         db,
         entity_type="asset",
@@ -262,3 +307,67 @@ def unassign_asset(asset_pk: int, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(asset)
     return serialize_asset(asset)
+
+
+@router.patch("/{asset_pk}/status", response_model=AssetResponse)
+def update_asset_status(
+    asset_pk: int,
+    payload: AssetStatusUpdateRequest,
+    db: Session = Depends(get_db),
+):
+    asset = (
+        db.query(Asset)
+        .options(joinedload(Asset.assigned_employee))
+        .filter(Asset.id == asset_pk)
+        .first()
+    )
+    if not asset:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Asset not found.")
+
+    if payload.status == "Assigned" and asset.assigned_employee_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Use /assets/{id}/assign to assign an asset to an employee.",
+        )
+    if payload.status != "Assigned" and asset.assigned_employee_id is not None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Unassign the asset first before changing its lifecycle status.",
+        )
+    if payload.status == asset.status:
+        return serialize_asset(asset)
+
+    prev_status = asset.status
+    asset.status = payload.status
+    record_asset_status_change(
+        db,
+        asset_id=asset.id,
+        previous_status=prev_status,
+        new_status=payload.status,
+        changed_by=payload.changed_by,
+        notes=payload.notes or f"Lifecycle status changed from {prev_status} to {payload.status}",
+    )
+    log_activity(
+        db,
+        entity_type="asset",
+        entity_id=asset.id,
+        action="STATUS_CHANGED",
+        description=f"Changed {asset.asset_name} ({asset.asset_id}) status from {prev_status} to {payload.status}",
+    )
+    db.commit()
+    db.refresh(asset)
+    return serialize_asset(asset)
+
+
+@router.get("/{asset_pk}/history", response_model=list[AssetStatusHistoryResponse])
+def get_asset_status_history(asset_pk: int, db: Session = Depends(get_db)):
+    asset = db.query(Asset).filter(Asset.id == asset_pk).first()
+    if not asset:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Asset not found.")
+    history = (
+        db.query(AssetStatusHistory)
+        .filter(AssetStatusHistory.asset_id == asset_pk)
+        .order_by(desc(AssetStatusHistory.changed_at), desc(AssetStatusHistory.id))
+        .all()
+    )
+    return [AssetStatusHistoryResponse.model_validate(h) for h in history]

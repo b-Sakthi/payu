@@ -2,7 +2,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from sqlalchemy.orm import Session
 
-from app.models import ActivityLog, Asset, Employee, Subscription
+from app.models import ActivityLog, Asset, AssetStatusHistory, Employee, Subscription
 
 
 def seed_database(db: Session) -> bool:
@@ -233,6 +233,17 @@ def seed_database(db: Session) -> bool:
     ]
     db.add_all(assets)
     db.flush()
+
+    for asset in assets:
+        db.add(
+            AssetStatusHistory(
+                asset_id=asset.id,
+                previous_status=None,
+                new_status=asset.status,
+                changed_by="System Seeder",
+                notes="Initial inventory registration",
+            )
+        )
 
     subscriptions = [
         Subscription(

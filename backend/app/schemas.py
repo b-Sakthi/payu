@@ -175,6 +175,31 @@ class AssetUpdate(BaseModel):
 
 class AssetAssignRequest(BaseModel):
     employee_id: int = Field(..., gt=0)
+    assigned_by: str = Field("IT Operations Admin", min_length=1, max_length=150)
+    notes: Optional[str] = None
+
+
+class AssetUnassignRequest(BaseModel):
+    returned_by: str = Field("IT Operations Admin", min_length=1, max_length=150)
+    notes: Optional[str] = None
+
+
+class AssetStatusUpdateRequest(BaseModel):
+    status: AssetStatus
+    changed_by: str = Field("IT Operations Admin", min_length=1, max_length=150)
+    notes: Optional[str] = None
+
+
+class AssetStatusHistoryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    asset_id: int
+    previous_status: Optional[str] = None
+    new_status: str
+    changed_by: str
+    notes: Optional[str] = None
+    changed_at: datetime
 
 
 class AssetResponse(BaseModel):

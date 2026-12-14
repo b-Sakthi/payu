@@ -1,7 +1,7 @@
 from datetime import date, timedelta
 from sqlalchemy.orm import Session
 
-from app.models import ActivityLog, Asset, Subscription
+from app.models import ActivityLog, Asset, AssetStatusHistory, Subscription
 from app.schemas import AssetResponse, EmployeeBrief, SubscriptionResponse
 from app.services.calculations import (
     calculate_annual_equivalent,
@@ -18,6 +18,24 @@ def log_activity(db: Session, entity_type: str, entity_id: int, action: str, des
         entity_id=entity_id,
         action=action,
         description=description,
+    )
+    db.add(entry)
+
+
+def record_asset_status_change(
+    db: Session,
+    asset_id: int,
+    previous_status: str | None,
+    new_status: str,
+    changed_by: str = "IT Operations Admin",
+    notes: str | None = None,
+) -> None:
+    entry = AssetStatusHistory(
+        asset_id=asset_id,
+        previous_status=previous_status,
+        new_status=new_status,
+        changed_by=changed_by,
+        notes=notes,
     )
     db.add(entry)
 

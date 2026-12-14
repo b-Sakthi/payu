@@ -70,6 +70,12 @@ class Asset(Base):
     )
 
     assigned_employee: Mapped[Optional["Employee"]] = relationship("Employee", back_populates="assets")
+    status_history: Mapped[list["AssetStatusHistory"]] = relationship(
+        "AssetStatusHistory",
+        back_populates="asset",
+        cascade="all, delete-orphan",
+        order_by="desc(AssetStatusHistory.changed_at), desc(AssetStatusHistory.id)",
+    )
 
     __table_args__ = (
         CheckConstraint(
@@ -139,4 +145,29 @@ class ActivityLog(Base):
     description: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False, index=True
+    )
+
+
+class AssetStatusHistory(Base):
+    __tablename__ = "asset_status_history"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    asset_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("assets.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    previous_status: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)
+    new_status: Mapped[str] = mapped_column(String(30), nullable=False)
+    changed_by: Mapped[str] = mapped_column(String(150), nullable=False, default="IT Operations Admin")
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    changed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False, index=True
+    )
+
+    asset: Mapped["Asset"] = relationship("Asset", back_populates="status_history")
+
+    __table_args__ = (
+        CheckConstraint(
+            "new_status IN ('Available', 'Assigned', 'Under Maintenance', 'Retired')",
+            name="chk_asset_status_history_new_status",
+        ),
     )
