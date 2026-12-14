@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.config import settings
 from app.database import Base, SessionLocal, engine
-from app.routers import assets, dashboard, employees, subscriptions
+from app.routers import assets, dashboard, employees, reports, subscriptions
 from app.services.seed import seed_database
 
 
@@ -70,6 +70,7 @@ app.include_router(employees.router)
 app.include_router(assets.router)
 app.include_router(subscriptions.router)
 app.include_router(dashboard.router)
+app.include_router(reports.router)
 
 
 @app.get("/health", tags=["System"])
