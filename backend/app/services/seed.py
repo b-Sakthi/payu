@@ -1,8 +1,15 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from sqlalchemy.orm import Session
 
-from app.models import ActivityLog, Asset, AssetStatusHistory, Employee, Subscription
+from app.models import (
+    ActivityLog,
+    Asset,
+    AssetStatusHistory,
+    Employee,
+    EmployeeAssetHistory,
+    Subscription,
+)
 
 
 def seed_database(db: Session) -> bool:
@@ -244,6 +251,29 @@ def seed_database(db: Session) -> bool:
                 notes="Initial inventory registration",
             )
         )
+        if asset.assigned_employee_id is not None:
+            db.add(
+                EmployeeAssetHistory(
+                    employee_id=asset.assigned_employee_id,
+                    asset_id=asset.id,
+                    assigned_at=datetime.now(timezone.utc) - timedelta(days=30),
+                    assigned_by="System Seeder",
+                    notes="Initial asset assignment",
+                )
+            )
+
+    # Historical returned assignment for Kavita Sharma (EMP-1006, Inactive)
+    db.add(
+        EmployeeAssetHistory(
+            employee_id=emp_by_code["EMP-1006"],
+            asset_id=assets[6].id,
+            assigned_at=datetime.now(timezone.utc) - timedelta(days=240),
+            returned_at=datetime.now(timezone.utc) - timedelta(days=60),
+            assigned_by="IT Operations Admin",
+            returned_by="IT Operations Admin",
+            notes="Returned upon offboarding",
+        )
+    )
 
     subscriptions = [
         Subscription(

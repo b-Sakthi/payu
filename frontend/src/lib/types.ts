@@ -55,8 +55,26 @@ export interface AssetBrief {
   status: AssetStatus;
 }
 
+export interface EmployeeAssetHistory {
+  id: number;
+  employee_id: number;
+  asset_id: number;
+  asset_code: string;
+  asset_name: string;
+  category: AssetCategory;
+  brand: string;
+  model: string;
+  assigned_at: string;
+  returned_at: string | null;
+  assigned_by: string;
+  returned_by: string | null;
+  notes: string | null;
+  is_active: boolean;
+}
+
 export interface EmployeeDetail extends Employee {
   assets: AssetBrief[];
+  asset_history: EmployeeAssetHistory[];
 }
 
 export interface Asset {

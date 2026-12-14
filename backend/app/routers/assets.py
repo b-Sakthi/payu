@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 import math
 from typing import Optional
 
@@ -7,7 +7,7 @@ from sqlalchemy import asc, desc, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.database import get_db
-from app.models import Asset, AssetStatusHistory, Employee
+from app.models import Asset, AssetStatusHistory, Employee, EmployeeAssetHistory
 from app.schemas import (
     AssetAssignRequest,
     AssetCreate,
@@ -240,6 +240,15 @@ def assign_asset(asset_pk: int, payload: AssetAssignRequest, db: Session = Depen
     asset.assigned_employee_id = employee.id
     asset.status = "Assigned"
 
+    db.add(
+        EmployeeAssetHistory(
+            employee_id=employee.id,
+            asset_id=asset.id,
+            assigned_at=datetime.now(timezone.utc),
+            assigned_by=payload.assigned_by,
+            notes=payload.notes,
+        )
+    )
     record_asset_status_change(
         db,
         asset_id=asset.id,
@@ -288,6 +297,21 @@ def unassign_asset(
 
     returned_by = payload.returned_by if payload else "IT Operations Admin"
     notes = (payload.notes if payload and payload.notes else None) or f"Returned from {prev_name}"
+
+    open_assignment = (
+        db.query(EmployeeAssetHistory)
+        .filter(
+            EmployeeAssetHistory.asset_id == asset.id,
+            EmployeeAssetHistory.returned_at.is_(None),
+        )
+        .order_by(desc(EmployeeAssetHistory.assigned_at), desc(EmployeeAssetHistory.id))
+        .first()
+    )
+    if open_assignment:
+        open_assignment.returned_at = datetime.now(timezone.utc)
+        open_assignment.returned_by = returned_by
+        if payload and payload.notes:
+            open_assignment.notes = payload.notes
 
     record_asset_status_change(
         db,

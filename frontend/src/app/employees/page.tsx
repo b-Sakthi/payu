@@ -1,8 +1,9 @@
 "use client";
 
 import React, { Suspense, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Edit2, Plus, Search, Users } from "lucide-react";
+import { Edit2, History, Plus, Search, Users } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import type { Employee, EmploymentStatus } from "@/lib/types";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -197,10 +198,14 @@ function EmployeesContent() {
                 employees.map((emp) => (
                   <tr key={emp.id} className="hover:bg-cream-50/60 transition-colors">
                     <td className="py-3 px-5 font-mono text-xs text-stone-700">
-                      {emp.employee_id}
+                      <Link href={`/employees/${emp.id}`} className="hover:underline font-medium text-charcoal-900">
+                        {emp.employee_id}
+                      </Link>
                     </td>
                     <td className="py-3 px-5 font-medium text-charcoal-900">
-                      {emp.employee_name}
+                      <Link href={`/employees/${emp.id}`} className="hover:text-champagne-700">
+                        {emp.employee_name}
+                      </Link>
                     </td>
                     <td className="py-3 px-5 text-stone-600">{emp.email}</td>
                     <td className="py-3 px-5 text-stone-700">{emp.department}</td>
@@ -210,7 +215,14 @@ function EmployeesContent() {
                     <td className="py-3 px-5">
                       <StatusBadge label={emp.employment_status} />
                     </td>
-                    <td className="py-3 px-5 text-right">
+                    <td className="py-3 px-5 text-right space-x-2 whitespace-nowrap">
+                      <Link
+                        href={`/employees/${emp.id}`}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-champagne-700 bg-cream-100 border border-champagne-400/40 rounded hover:bg-champagne-400/20 transition-colors"
+                      >
+                        <History className="w-3 h-3" />
+                        History
+                      </Link>
                       <button
                         onClick={() => openEditModal(emp)}
                         className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-charcoal-800 border border-stone-200 rounded hover:bg-cream-100 transition-colors"

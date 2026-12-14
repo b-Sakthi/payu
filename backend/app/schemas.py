@@ -101,8 +101,26 @@ class EmployeeResponse(BaseModel):
     updated_at: datetime
 
 
+class EmployeeAssetHistoryResponse(BaseModel):
+    id: int
+    employee_id: int
+    asset_id: int
+    asset_code: str
+    asset_name: str
+    category: str
+    brand: str
+    model: str
+    assigned_at: datetime
+    returned_at: Optional[datetime] = None
+    assigned_by: str
+    returned_by: Optional[str] = None
+    notes: Optional[str] = None
+    is_active: bool
+
+
 class EmployeeDetailResponse(EmployeeResponse):
     assets: list[AssetBrief] = []
+    asset_history: list[EmployeeAssetHistoryResponse] = []
 
 
 class PaginatedEmployeesResponse(BaseModel):

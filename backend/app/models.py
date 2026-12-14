@@ -38,6 +38,12 @@ class Employee(Base):
     )
 
     assets: Mapped[list["Asset"]] = relationship("Asset", back_populates="assigned_employee")
+    asset_history: Mapped[list["EmployeeAssetHistory"]] = relationship(
+        "EmployeeAssetHistory",
+        back_populates="employee",
+        cascade="all, delete-orphan",
+        order_by="desc(EmployeeAssetHistory.assigned_at), desc(EmployeeAssetHistory.id)",
+    )
 
     __table_args__ = (
         CheckConstraint("employment_status IN ('Active', 'Inactive')", name="chk_employee_status"),
@@ -171,3 +177,27 @@ class AssetStatusHistory(Base):
             name="chk_asset_status_history_new_status",
         ),
     )
+
+
+class EmployeeAssetHistory(Base):
+    __tablename__ = "employee_asset_history"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    employee_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("employees.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    asset_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("assets.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    assigned_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False, index=True
+    )
+    returned_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    assigned_by: Mapped[str] = mapped_column(String(150), nullable=False, default="IT Operations Admin")
+    returned_by: Mapped[Optional[str]] = mapped_column(String(150), nullable=True)
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+    employee: Mapped["Employee"] = relationship("Employee", back_populates="asset_history")
+    asset: Mapped["Asset"] = relationship("Asset")

@@ -5,6 +5,7 @@ import type {
   DashboardExpenses,
   DashboardSummary,
   Employee,
+  EmployeeAssetHistory,
   EmployeeDetail,
   PaginatedResponse,
   Subscription,
@@ -76,6 +77,8 @@ export const api = {
     page_size?: number;
   } = {}) => request<PaginatedResponse<Employee>>(`/employees${toQuery(params)}`),
   getEmployee: (id: number) => request<EmployeeDetail>(`/employees/${id}`),
+  getEmployeeAssetHistory: (id: number) =>
+    request<EmployeeAssetHistory[]>(`/employees/${id}/asset-history`),
   createEmployee: (data: Partial<Employee>) =>
     request<Employee>("/employees", { method: "POST", body: JSON.stringify(data) }),
   updateEmployee: (id: number, data: Partial<Employee>) =>

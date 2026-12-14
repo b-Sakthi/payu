@@ -6,9 +6,10 @@ from sqlalchemy import asc, desc, func, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.database import get_db
-from app.models import Asset, Employee
+from app.models import Asset, Employee, EmployeeAssetHistory
 from app.schemas import (
     AssetBrief,
+    EmployeeAssetHistoryResponse,
     EmployeeCreate,
     EmployeeDetailResponse,
     EmployeeResponse,
@@ -117,6 +118,25 @@ def list_employees(
     )
 
 
+def _serialize_history(h: EmployeeAssetHistory) -> EmployeeAssetHistoryResponse:
+    return EmployeeAssetHistoryResponse(
+        id=h.id,
+        employee_id=h.employee_id,
+        asset_id=h.asset_id,
+        asset_code=h.asset.asset_id,
+        asset_name=h.asset.asset_name,
+        category=h.asset.category,
+        brand=h.asset.brand,
+        model=h.asset.model,
+        assigned_at=h.assigned_at,
+        returned_at=h.returned_at,
+        assigned_by=h.assigned_by,
+        returned_by=h.returned_by,
+        notes=h.notes,
+        is_active=h.returned_at is None,
+    )
+
+
 @router.get("/{employee_pk}", response_model=EmployeeDetailResponse)
 def get_employee(employee_pk: int, db: Session = Depends(get_db)):
     employee = (
@@ -128,6 +148,14 @@ def get_employee(employee_pk: int, db: Session = Depends(get_db)):
     if not employee:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Employee not found.")
 
+    history_rows = (
+        db.query(EmployeeAssetHistory)
+        .options(joinedload(EmployeeAssetHistory.asset))
+        .filter(EmployeeAssetHistory.employee_id == employee_pk)
+        .order_by(desc(EmployeeAssetHistory.assigned_at), desc(EmployeeAssetHistory.id))
+        .all()
+    )
+
     return EmployeeDetailResponse(
         id=employee.id,
         employee_name=employee.employee_name,
@@ -137,9 +165,26 @@ def get_employee(employee_pk: int, db: Session = Depends(get_db)):
         employment_status=employee.employment_status,
         assigned_assets_count=len(employee.assets),
         assets=[AssetBrief.model_validate(a) for a in employee.assets],
+        asset_history=[_serialize_history(h) for h in history_rows],
         created_at=employee.created_at,
         updated_at=employee.updated_at,
     )
+
+
+@router.get("/{employee_pk}/asset-history", response_model=list[EmployeeAssetHistoryResponse])
+def get_employee_asset_history(employee_pk: int, db: Session = Depends(get_db)):
+    employee = db.query(Employee).filter(Employee.id == employee_pk).first()
+    if not employee:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Employee not found.")
+
+    history_rows = (
+        db.query(EmployeeAssetHistory)
+        .options(joinedload(EmployeeAssetHistory.asset))
+        .filter(EmployeeAssetHistory.employee_id == employee_pk)
+        .order_by(desc(EmployeeAssetHistory.assigned_at), desc(EmployeeAssetHistory.id))
+        .all()
+    )
+    return [_serialize_history(h) for h in history_rows]
 
 
 @router.patch("/{employee_pk}", response_model=EmployeeResponse)
