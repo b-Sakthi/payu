@@ -275,3 +275,19 @@ Test coverage includes:
 
 - Single-tenant admin experience without user authentication/RBAC (designed for internal IT operations evaluation).
 - Activity logs record mutations performed through the API; direct SQL edits outside the API are not automatically logged.
+
+---
+
+## Screenshots
+
+### Executive Dashboard
+![Executive Dashboard](screenshots/dashboard.png)
+
+### IT Asset Inventory
+![IT Asset Inventory](screenshots/assets.png)
+
+### Subscriptions & Licenses
+![Subscriptions & Licenses](screenshots/subscriptions.png)
+
+### Technology Expense Analytics
+![Technology Expense Analytics](screenshots/analytics.png)
