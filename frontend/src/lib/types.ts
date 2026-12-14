@@ -110,6 +110,8 @@ export interface Subscription {
   auto_renewal: boolean;
   notes: string | null;
   renewing_soon: boolean;
+  days_remaining: number;
+  renewal_alert_level: string;
   created_at: string;
   updated_at: string;
 }
@@ -188,5 +190,9 @@ export interface DashboardExpenses {
 export interface UpcomingRenewals {
   days: number;
   upcoming_subscriptions: Subscription[];
+  expiring_7_days: Subscription[];
+  expiring_15_days: Subscription[];
+  expiring_30_days: Subscription[];
+  expired_subscriptions: Subscription[];
   expiring_warranties: Asset[];
 }

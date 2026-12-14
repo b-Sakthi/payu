@@ -5,10 +5,12 @@ from app.models import ActivityLog, Asset, AssetStatusHistory, Subscription
 from app.schemas import AssetResponse, EmployeeBrief, SubscriptionResponse
 from app.services.calculations import (
     calculate_annual_equivalent,
+    calculate_days_remaining,
     calculate_license_utilization,
     calculate_monthly_equivalent,
     calculate_monthly_unused_license_cost,
     calculate_unused_licenses,
+    get_renewal_alert_level,
 )
 
 
@@ -81,10 +83,9 @@ def serialize_subscription(sub: Subscription) -> SubscriptionResponse:
     unused_cost = calculate_monthly_unused_license_cost(
         sub.subscription_cost, sub.billing_cycle, sub.used_licenses, sub.total_licenses
     )
-    renewing_soon = (
-        sub.status == "Active"
-        and today <= sub.next_renewal_date <= today + timedelta(days=30)
-    )
+    days_remaining = calculate_days_remaining(sub.next_renewal_date, today)
+    alert_level = get_renewal_alert_level(sub.status, days_remaining)
+    renewing_soon = sub.status == "Active" and 0 <= days_remaining <= 30
     return SubscriptionResponse(
         id=sub.id,
         subscription_name=sub.subscription_name,
@@ -106,6 +107,8 @@ def serialize_subscription(sub: Subscription) -> SubscriptionResponse:
         auto_renewal=sub.auto_renewal,
         notes=sub.notes,
         renewing_soon=renewing_soon,
+        days_remaining=days_remaining,
+        renewal_alert_level=alert_level,
         created_at=sub.created_at,
         updated_at=sub.updated_at,
     )

@@ -74,3 +74,22 @@ def calculate_next_renewal_date(current_renewal_date: date, billing_cycle: str) 
     if months is None:
         raise ValueError(f"Unsupported billing cycle: {billing_cycle}")
     return current_renewal_date + relativedelta(months=months)
+
+
+def calculate_days_remaining(target_date: date, reference_date: date | None = None) -> int:
+    ref = reference_date or date.today()
+    return (target_date - ref).days
+
+
+def get_renewal_alert_level(status: str, days_remaining: int) -> str:
+    if status == "Cancelled":
+        return "cancelled"
+    if status == "Expired" or days_remaining < 0:
+        return "expired"
+    if days_remaining <= 7:
+        return "expiring_7"
+    if days_remaining <= 15:
+        return "expiring_15"
+    if days_remaining <= 30:
+        return "expiring_30"
+    return "ok"

@@ -226,6 +226,28 @@ def get_upcoming_renewals(
         .all()
     )
 
+    all_active = (
+        db.query(Subscription)
+        .filter(Subscription.status == "Active")
+        .order_by(Subscription.next_renewal_date.asc())
+        .all()
+    )
+    serialized_active = [serialize_subscription(s) for s in all_active]
+
+    expiring_7 = [s for s in serialized_active if 0 <= s.days_remaining <= 7]
+    expiring_15 = [s for s in serialized_active if 0 <= s.days_remaining <= 15]
+    expiring_30 = [s for s in serialized_active if 0 <= s.days_remaining <= 30]
+
+    expired_rows = (
+        db.query(Subscription)
+        .filter(
+            (Subscription.status == "Expired")
+            | ((Subscription.status == "Active") & (Subscription.next_renewal_date < today))
+        )
+        .order_by(Subscription.next_renewal_date.asc())
+        .all()
+    )
+
     expiring_assets = (
         db.query(Asset)
         .options(joinedload(Asset.assigned_employee))
@@ -241,5 +263,9 @@ def get_upcoming_renewals(
     return UpcomingRenewalsResponse(
         days=days,
         upcoming_subscriptions=[serialize_subscription(s) for s in upcoming_subs],
+        expiring_7_days=expiring_7,
+        expiring_15_days=expiring_15,
+        expiring_30_days=expiring_30,
+        expired_subscriptions=[serialize_subscription(s) for s in expired_rows],
         expiring_warranties=[serialize_asset(a) for a in expiring_assets],
     )

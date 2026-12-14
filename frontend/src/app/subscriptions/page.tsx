@@ -38,7 +38,9 @@ function SubscriptionsContent() {
   const [category, setCategory] = useState("");
   const [billingCycle, setBillingCycle] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [renewalStatus, setRenewalStatus] = useState(searchParams.get("renewal_status") || "");
   const [lowUtilOnly, setLowUtilOnly] = useState(false);
+  const [alertCounts, setAlertCounts] = useState({ d7: 0, d15: 0, d30: 0, expired: 0 });
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -65,22 +67,32 @@ function SubscriptionsContent() {
     setLoading(true);
     setError(null);
     try {
-      const res = await api.listSubscriptions({
-        search: search || undefined,
-        category: category || undefined,
-        billing_cycle: billingCycle || undefined,
-        status: statusFilter || undefined,
-        low_utilization: lowUtilOnly ? true : undefined,
-        page_size: 100,
-      });
+      const [res, alerts] = await Promise.all([
+        api.listSubscriptions({
+          search: search || undefined,
+          category: category || undefined,
+          billing_cycle: billingCycle || undefined,
+          status: statusFilter || undefined,
+          renewal_status: renewalStatus || undefined,
+          low_utilization: lowUtilOnly ? true : undefined,
+          page_size: 100,
+        }),
+        api.getUpcomingRenewals(30),
+      ]);
       setSubscriptions(res.items);
       setTotal(res.total);
+      setAlertCounts({
+        d7: alerts.expiring_7_days.length,
+        d15: alerts.expiring_15_days.length,
+        d30: alerts.expiring_30_days.length,
+        expired: alerts.expired_subscriptions.length,
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load subscriptions");
     } finally {
       setLoading(false);
     }
-  }, [search, category, billingCycle, statusFilter, lowUtilOnly]);
+  }, [search, category, billingCycle, statusFilter, renewalStatus, lowUtilOnly]);
 
   useEffect(() => {
     loadSubscriptions();
@@ -118,6 +130,54 @@ function SubscriptionsContent() {
 
   return (
     <div className="space-y-5">
+      {/* Renewal Alert Summary Pills */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <button
+          onClick={() => setRenewalStatus(renewalStatus === "expiring_7" ? "" : "expiring_7")}
+          className={`p-3 rounded-lg border text-left transition-colors ${
+            renewalStatus === "expiring_7"
+              ? "bg-red-50 border-red-300"
+              : "bg-white border-stone-200 hover:bg-cream-50"
+          }`}
+        >
+          <p className="text-[11px] font-medium text-stone-500">Expiring in 7 Days</p>
+          <p className="text-lg font-semibold text-red-700 mt-0.5">{alertCounts.d7}</p>
+        </button>
+        <button
+          onClick={() => setRenewalStatus(renewalStatus === "expiring_15" ? "" : "expiring_15")}
+          className={`p-3 rounded-lg border text-left transition-colors ${
+            renewalStatus === "expiring_15"
+              ? "bg-amber-50 border-amber-300"
+              : "bg-white border-stone-200 hover:bg-cream-50"
+          }`}
+        >
+          <p className="text-[11px] font-medium text-stone-500">Expiring in 15 Days</p>
+          <p className="text-lg font-semibold text-amber-700 mt-0.5">{alertCounts.d15}</p>
+        </button>
+        <button
+          onClick={() => setRenewalStatus(renewalStatus === "expiring_30" ? "" : "expiring_30")}
+          className={`p-3 rounded-lg border text-left transition-colors ${
+            renewalStatus === "expiring_30"
+              ? "bg-cream-100 border-champagne-500"
+              : "bg-white border-stone-200 hover:bg-cream-50"
+          }`}
+        >
+          <p className="text-[11px] font-medium text-stone-500">Expiring in 30 Days</p>
+          <p className="text-lg font-semibold text-charcoal-900 mt-0.5">{alertCounts.d30}</p>
+        </button>
+        <button
+          onClick={() => setRenewalStatus(renewalStatus === "expired" ? "" : "expired")}
+          className={`p-3 rounded-lg border text-left transition-colors ${
+            renewalStatus === "expired"
+              ? "bg-red-50 border-red-300"
+              : "bg-white border-stone-200 hover:bg-cream-50"
+          }`}
+        >
+          <p className="text-[11px] font-medium text-stone-500">Expired Subscriptions</p>
+          <p className="text-lg font-semibold text-red-700 mt-0.5">{alertCounts.expired}</p>
+        </button>
+      </div>
+
       {/* Toolbar */}
       <div className="bg-white border border-stone-200 rounded-lg p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex flex-1 flex-wrap items-center gap-3">
@@ -169,6 +229,19 @@ function SubscriptionsContent() {
                 {s}
               </option>
             ))}
+          </select>
+
+          <select
+            value={renewalStatus}
+            onChange={(e) => setRenewalStatus(e.target.value)}
+            className="px-3 py-2 text-sm bg-cream-50 border border-stone-200 rounded-md focus:outline-none focus:border-champagne-500"
+          >
+            <option value="">All Renewal Windows</option>
+            <option value="expiring_7">Within 7 Days</option>
+            <option value="expiring_15">Within 15 Days</option>
+            <option value="expiring_30">Within 30 Days</option>
+            <option value="expired">Expired</option>
+            <option value="ok">Healthy (&gt; 30 Days)</option>
           </select>
 
           <label className="inline-flex items-center gap-2 text-xs font-medium text-stone-700 cursor-pointer select-none px-2">
@@ -268,13 +341,20 @@ function SubscriptionsContent() {
                     <td className="py-3 px-4 text-xs">
                       <span
                         className={
-                          sub.renewing_soon ? "text-amber-700 font-medium" : "text-stone-700"
+                          sub.renewal_alert_level === "expired" || sub.renewal_alert_level === "expiring_7"
+                            ? "text-red-700 font-semibold"
+                            : sub.renewing_soon
+                            ? "text-amber-700 font-medium"
+                            : "text-stone-700"
                         }
                       >
                         {formatDate(sub.next_renewal_date)}
                       </span>
-                      <span className="block text-[11px] text-stone-400">
-                        Auto-renew: {sub.auto_renewal ? "On" : "Off"}
+                      <span className="block text-[11px] text-stone-500">
+                        {sub.days_remaining < 0
+                          ? `Overdue ${Math.abs(sub.days_remaining)}d`
+                          : `${sub.days_remaining}d remaining`}{" "}
+                        • Auto: {sub.auto_renewal ? "On" : "Off"}
                       </span>
                     </td>
                     <td className="py-3 px-4">

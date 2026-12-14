@@ -121,6 +121,7 @@ export const api = {
     status?: string;
     low_utilization?: boolean;
     renewing_within_days?: number;
+    renewal_status?: string;
     sort_by?: string;
     sort_order?: string;
     page?: number;

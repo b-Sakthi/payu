@@ -449,16 +449,38 @@ export default function DashboardPage() {
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Upcoming Subscription Renewals */}
         <div className="bg-white border border-stone-200 rounded-lg shadow-sm overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-stone-200 bg-cream-50 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-charcoal-900">
-              Upcoming Subscription Renewals (30 Days)
-            </h2>
+          <div className="px-5 py-3.5 border-b border-stone-200 bg-cream-50 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-charcoal-900">
+                Subscription Renewal Alerts
+              </h2>
+              <p className="text-[11px] text-stone-500">
+                7d: {upcoming.expiring_7_days.length} • 15d: {upcoming.expiring_15_days.length} • 30d: {upcoming.expiring_30_days.length} • Expired: {upcoming.expired_subscriptions.length}
+              </p>
+            </div>
             <Link href="/subscriptions" className="text-xs text-champagne-700 font-medium hover:underline">
               View all
             </Link>
           </div>
           <div className="divide-y divide-stone-100">
-            {upcoming.upcoming_subscriptions.length === 0 ? (
+            {upcoming.expired_subscriptions.map((sub) => (
+              <Link
+                key={`exp-${sub.id}`}
+                href={`/subscriptions/${sub.id}`}
+                className="px-5 py-3 flex items-center justify-between bg-red-50/40 hover:bg-red-50/70 transition-colors"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-red-900 truncate">
+                    {sub.subscription_name}
+                  </p>
+                  <p className="text-xs text-red-700">
+                    Expired ({Math.abs(sub.days_remaining)}d ago) • {sub.service_provider}
+                  </p>
+                </div>
+                <StatusBadge label="Expired" />
+              </Link>
+            ))}
+            {upcoming.upcoming_subscriptions.length === 0 && upcoming.expired_subscriptions.length === 0 ? (
               <p className="p-5 text-xs text-stone-500">No subscriptions renewing within 30 days.</p>
             ) : (
               upcoming.upcoming_subscriptions.map((sub) => (
@@ -479,8 +501,12 @@ export default function DashboardPage() {
                     <p className="text-sm font-semibold text-charcoal-900">
                       {formatINR(sub.subscription_cost)}
                     </p>
-                    <p className="text-[11px] text-amber-700 font-medium">
-                      Due {formatDate(sub.next_renewal_date)}
+                    <p
+                      className={`text-[11px] font-medium ${
+                        sub.days_remaining <= 7 ? "text-red-700" : "text-amber-700"
+                      }`}
+                    >
+                      {sub.days_remaining}d left ({formatDate(sub.next_renewal_date)})
                     </p>
                   </div>
                 </Link>

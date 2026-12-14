@@ -309,6 +309,8 @@ class SubscriptionResponse(BaseModel):
     auto_renewal: bool
     notes: Optional[str] = None
     renewing_soon: bool = False
+    days_remaining: int = 0
+    renewal_alert_level: str = "ok"
     created_at: datetime
     updated_at: datetime
 
@@ -393,4 +395,8 @@ class DashboardExpensesResponse(BaseModel):
 class UpcomingRenewalsResponse(BaseModel):
     days: int
     upcoming_subscriptions: list[SubscriptionResponse]
+    expiring_7_days: list[SubscriptionResponse] = []
+    expiring_15_days: list[SubscriptionResponse] = []
+    expiring_30_days: list[SubscriptionResponse] = []
+    expired_subscriptions: list[SubscriptionResponse] = []
     expiring_warranties: list[AssetResponse]

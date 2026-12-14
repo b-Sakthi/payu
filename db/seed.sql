@@ -115,7 +115,7 @@ VALUES
     ),
     (
         'ChatGPT Enterprise', 'OpenAI', 'Artificial Intelligence', 64000.00, 'Monthly',
-        CURRENT_DATE - INTERVAL '60 days', CURRENT_DATE + INTERVAL '8 days',
+        CURRENT_DATE - INTERVAL '60 days', CURRENT_DATE + INTERVAL '5 days',
         20, 8, 'Active', TRUE, 'Low utilization (40%) — review seat allocation before renewal.'
     ),
     (
@@ -142,6 +142,11 @@ VALUES
         'Legacy Jira Server Add-on', 'Atlassian', 'Developer Tools', 36000.00, 'Quarterly',
         CURRENT_DATE - INTERVAL '200 days', CURRENT_DATE - INTERVAL '20 days',
         15, 0, 'Cancelled', FALSE, 'Migrated to Linear; excluded from recurring spend.'
+    ),
+    (
+        'Zoom Workplace Pro', 'Zoom', 'Communication', 18000.00, 'Yearly',
+        CURRENT_DATE - INTERVAL '370 days', CURRENT_DATE - INTERVAL '5 days',
+        10, 0, 'Expired', FALSE, 'Expired 5 days ago; pending renewal decision.'
     );
 
 -- 4. Seed Initial Activity Logs

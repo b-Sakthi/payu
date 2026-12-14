@@ -58,6 +58,11 @@ def list_subscriptions(
     status_filter: Optional[str] = Query(None, alias="status"),
     low_utilization: Optional[bool] = Query(None, description="Filter subscriptions with < 50% license utilization"),
     renewing_within_days: Optional[int] = Query(None, ge=1, le=365),
+    renewal_status: Optional[str] = Query(
+        None,
+        pattern="^(expiring_7|expiring_15|expiring_30|expired|ok)$",
+        description="Filter by renewal alert window",
+    ),
     sort_by: str = Query(
         "next_renewal_date",
         pattern="^(subscription_name|service_provider|category|subscription_cost|billing_cycle|next_renewal_date|status|created_at)$",
@@ -100,6 +105,17 @@ def list_subscriptions(
         serialized = [s for s in serialized if s.low_utilization]
     elif low_utilization is False:
         serialized = [s for s in serialized if not s.low_utilization]
+
+    if renewal_status == "expiring_7":
+        serialized = [s for s in serialized if s.status == "Active" and 0 <= s.days_remaining <= 7]
+    elif renewal_status == "expiring_15":
+        serialized = [s for s in serialized if s.status == "Active" and 0 <= s.days_remaining <= 15]
+    elif renewal_status == "expiring_30":
+        serialized = [s for s in serialized if s.status == "Active" and 0 <= s.days_remaining <= 30]
+    elif renewal_status == "expired":
+        serialized = [s for s in serialized if s.renewal_alert_level == "expired"]
+    elif renewal_status == "ok":
+        serialized = [s for s in serialized if s.renewal_alert_level == "ok"]
 
     total = len(serialized)
     start_idx = (page - 1) * page_size
