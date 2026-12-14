@@ -3,12 +3,13 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Edit2, UserMinus, UserPlus, AlertTriangle } from "lucide-react";
+import { ArrowLeft, Clock, Edit2, History, UserMinus, UserPlus, AlertTriangle, Wrench, Archive } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { formatDate, formatINR } from "@/lib/format";
-import type { Asset, AssetCategory, AssetStatus, Employee } from "@/lib/types";
+import type { Asset, AssetCategory, AssetStatus, AssetStatusHistory, Employee } from "@/lib/types";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Modal } from "@/components/Modal";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 const CATEGORIES: AssetCategory[] = [
   "Laptop",
@@ -25,6 +26,7 @@ export default function AssetDetailPage() {
   const assetId = Number(params.id);
 
   const [asset, setAsset] = useState<Asset | null>(null);
+  const [history, setHistory] = useState<AssetStatusHistory[]>([]);
   const [activeEmployees, setActiveEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -32,6 +34,8 @@ export default function AssetDetailPage() {
 
   const [editOpen, setEditOpen] = useState(false);
   const [assignOpen, setAssignOpen] = useState(false);
+  const [confirmRetireOpen, setConfirmRetireOpen] = useState(false);
+  const [confirmUnassignOpen, setConfirmUnassignOpen] = useState(false);
   const [selectedEmpId, setSelectedEmpId] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -53,8 +57,12 @@ export default function AssetDetailPage() {
     setLoading(true);
     setError(null);
     try {
-      const data = await api.getAsset(assetId);
+      const [data, histData] = await Promise.all([
+        api.getAsset(assetId),
+        api.getAssetHistory(assetId),
+      ]);
       setAsset(data);
+      setHistory(histData);
       setEditForm({
         asset_name: data.asset_name,
         asset_id: data.asset_id,
@@ -122,11 +130,29 @@ export default function AssetDetailPage() {
 
   const handleUnassign = async () => {
     setActionError(null);
+    setSubmitting(true);
     try {
       await api.unassignAsset(assetId);
+      setConfirmUnassignOpen(false);
       await loadAsset();
     } catch (err) {
       setActionError(err instanceof ApiError ? err.message : "Failed to unassign asset");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleStatusChange = async (newStatus: AssetStatus, notes?: string) => {
+    setActionError(null);
+    setSubmitting(true);
+    try {
+      await api.updateAssetStatus(assetId, newStatus, notes);
+      setConfirmRetireOpen(false);
+      await loadAsset();
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : "Failed to update status");
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -171,11 +197,43 @@ export default function AssetDetailPage() {
           )}
           {asset.status === "Assigned" && (
             <button
-              onClick={handleUnassign}
+              onClick={() => {
+                setActionError(null);
+                setConfirmUnassignOpen(true);
+              }}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-white border border-stone-200 text-charcoal-800 rounded-md hover:bg-cream-50"
             >
               <UserMinus className="w-3.5 h-3.5" />
               Unassign Asset
+            </button>
+          )}
+          {asset.status === "Available" && (
+            <button
+              onClick={() => handleStatusChange("Under Maintenance", "Sent for maintenance")}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-white border border-stone-200 text-amber-800 rounded-md hover:bg-amber-50"
+            >
+              <Wrench className="w-3.5 h-3.5" />
+              Maintenance
+            </button>
+          )}
+          {asset.status === "Under Maintenance" && (
+            <button
+              onClick={() => handleStatusChange("Available", "Maintenance completed")}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-white border border-emerald-200 text-emerald-700 rounded-md hover:bg-emerald-50"
+            >
+              Mark Available
+            </button>
+          )}
+          {asset.status !== "Assigned" && asset.status !== "Retired" && (
+            <button
+              onClick={() => {
+                setActionError(null);
+                setConfirmRetireOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-white border border-red-200 text-red-700 rounded-md hover:bg-red-50"
+            >
+              <Archive className="w-3.5 h-3.5" />
+              Retire
             </button>
           )}
           <button
@@ -295,6 +353,47 @@ export default function AssetDetailPage() {
               </div>
             )}
           </div>
+        </div>
+      </div>
+
+      {/* Asset Status History */}
+      <div className="bg-white border border-stone-200 rounded-lg shadow-sm overflow-hidden">
+        <div className="px-6 py-3.5 border-b border-stone-200 bg-cream-50 flex items-center gap-2">
+          <History className="w-4 h-4 text-champagne-600" />
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-charcoal-800">
+            Asset Lifecycle & Status History ({history.length})
+          </h3>
+        </div>
+        <div className="divide-y divide-stone-100">
+          {history.length === 0 ? (
+            <p className="p-6 text-xs text-stone-500">No lifecycle status changes recorded yet.</p>
+          ) : (
+            history.map((item) => (
+              <div key={item.id} className="px-6 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {item.previous_status ? (
+                      <>
+                        <StatusBadge label={item.previous_status} />
+                        <span className="text-xs text-stone-400">→</span>
+                      </>
+                    ) : (
+                      <span className="text-xs text-stone-500">Initialized as</span>
+                    )}
+                    <StatusBadge label={item.new_status} />
+                  </div>
+                  {item.notes && <p className="text-xs text-stone-600">{item.notes}</p>}
+                </div>
+                <div className="text-left sm:text-right text-[11px] text-stone-500 shrink-0">
+                  <p className="font-medium text-stone-700">{item.changed_by}</p>
+                  <p className="inline-flex items-center gap-1 mt-0.5">
+                    <Clock className="w-3 h-3" />
+                    {new Date(item.changed_at).toLocaleString("en-IN")}
+                  </p>
+                </div>
+              </div>
+            ))
+          )}
         </div>
       </div>
 
@@ -447,6 +546,26 @@ export default function AssetDetailPage() {
       </Modal>
 
       {/* Assign Modal */}
+      <ConfirmDialog
+        open={confirmRetireOpen}
+        onClose={() => setConfirmRetireOpen(false)}
+        onConfirm={() => handleStatusChange("Retired", "Asset decommissioned and retired")}
+        title="Retire IT Asset"
+        message={`Are you sure you want to retire "${asset.asset_name}" (${asset.asset_id})? Retired assets cannot be assigned to employees.`}
+        confirmLabel="Retire Asset"
+        loading={submitting}
+      />
+
+      <ConfirmDialog
+        open={confirmUnassignOpen}
+        onClose={() => setConfirmUnassignOpen(false)}
+        onConfirm={handleUnassign}
+        title="Unassign IT Asset"
+        message={`Return "${asset.asset_name}" (${asset.asset_id}) from ${asset.assigned_employee?.employee_name || "the employee"} and mark it Available?`}
+        confirmLabel="Confirm Return"
+        loading={submitting}
+        danger={false}
+      />
       <Modal
         open={assignOpen}
         onClose={() => setAssignOpen(false)}

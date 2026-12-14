@@ -1,5 +1,7 @@
 import type {
   Asset,
+  AssetStatus,
+  AssetStatusHistory,
   DashboardExpenses,
   DashboardSummary,
   Employee,
@@ -103,6 +105,13 @@ export const api = {
     }),
   unassignAsset: (id: number) =>
     request<Asset>(`/assets/${id}/unassign`, { method: "POST" }),
+  updateAssetStatus: (id: number, status: AssetStatus, notes?: string) =>
+    request<Asset>(`/assets/${id}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status, notes }),
+    }),
+  getAssetHistory: (id: number) =>
+    request<AssetStatusHistory[]>(`/assets/${id}/history`),
 
   // Subscriptions
   listSubscriptions: (params: {

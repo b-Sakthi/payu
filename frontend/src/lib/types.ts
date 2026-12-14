@@ -79,6 +79,16 @@ export interface Asset {
   updated_at: string;
 }
 
+export interface AssetStatusHistory {
+  id: number;
+  asset_id: number;
+  previous_status: AssetStatus | null;
+  new_status: AssetStatus;
+  changed_by: string;
+  notes: string | null;
+  changed_at: string;
+}
+
 export interface Subscription {
   id: number;
   subscription_name: string;
