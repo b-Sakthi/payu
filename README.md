@@ -31,10 +31,11 @@ Organizations frequently lose visibility into hardware inventory, warranty expir
 ## Features
 
 - **Executive Dashboard**: 12 live KPI cards, 4 interactive Recharts visualizations (Asset Distribution by Category & Status, Monthly Subscription Expenses by Category, Software License Utilization), upcoming 30-day renewals & expiring warranties, recently added assets, and activity feed.
-- **Employee Management**: Directory with search, department & status filtering, creation, editing, and enforcement of unique Employee ID and email constraints. Only `Active` employees can receive new asset assignments.
-- **IT Asset Management**: Full lifecycle tracking (`Available`, `Assigned`, `Under Maintenance`, `Retired`), search/filter/sort, detail view, single-employee assignment/unassignment, and 30-day warranty expiration alerts.
-- **Subscription & License Management**: Track Monthly, Quarterly, Half-Yearly, and Yearly subscriptions; auto-renewal toggles; calendar-based renewal advancement; license utilization bars; and automatic highlighting of subscriptions below 50% utilization.
+- **Employee Management**: Directory with search, department & status filtering, creation, editing, unique Employee ID and email enforcement, and an **Employee Detail & Asset Assignment History** view tracking current and previously returned assets with assignment/return timestamps.
+- **IT Asset Management**: Full lifecycle tracking (`Available`, `Assigned`, `Under Maintenance`, `Retired`), search/filter/sort, detail view, single-employee assignment/unassignment, confirmation dialogs for destructive actions, **Asset Status History** timeline, and 30-day warranty expiration alerts.
+- **Subscription & License Management**: Track Monthly, Quarterly, Half-Yearly, and Yearly subscriptions; **7 / 15 / 30-day and Expired renewal alerts** with dynamic days remaining; auto-renewal toggles; calendar-based renewal advancement; license utilization bars; and `< 50%` utilization highlighting.
 - **Technology Expense Analytics**: Normalized monthly and annual spend in INR (₹), category-wise spend breakdown, unused license counts, and estimated monthly wasted spend.
+- **Reports & Export Center**: Export IT asset inventory, subscription details, and monthly/annual expense reports as **CSV** or **PDF** with date-range filtering and summary totals.
 - **Navigation & Alerts**: Persistent responsive sidebar, breadcrumbs, global search, 30-day renewal/warranty notification bell, and backend health diagnostics in Settings.
 
 ---
@@ -211,25 +212,33 @@ Interactive OpenAPI/Swagger documentation is available at `/docs` (and ReDoc at 
 - **Employees**
   - `POST /employees` — Create employee
   - `GET /employees` — List employees (`search`, `department`, `employment_status`, `sort_by`, `sort_order`, `page`, `page_size`)
-  - `GET /employees/{id}` — Get employee details + assigned assets
+  - `GET /employees/{id}` — Get employee details + assigned assets & assignment history
+  - `GET /employees/{id}/asset-history` — Get full employee asset assignment/return history
   - `PATCH /employees/{id}` — Update employee details/status
 - **IT Assets**
   - `POST /assets` — Register asset (defaults to `Available`)
   - `GET /assets` — List assets (`search`, `category`, `status`, `assigned_employee_id`, `warranty_expiring_days`, sorting, pagination)
   - `GET /assets/{id}` — Get asset detail
   - `PATCH /assets/{id}` — Update asset details/status
+  - `PATCH /assets/{id}/status` — Transition asset lifecycle status with history logging
+  - `GET /assets/{id}/history` — Get asset lifecycle status change history
   - `POST /assets/{id}/assign` — Assign `Available` asset to an `Active` employee
   - `POST /assets/{id}/unassign` — Unassign asset and return status to `Available`
 - **Subscriptions**
   - `POST /subscriptions` — Create subscription
-  - `GET /subscriptions` — List subscriptions (`search`, `category`, `billing_cycle`, `status`, `low_utilization`, `renewing_within_days`, sorting, pagination)
+  - `GET /subscriptions` — List subscriptions (`search`, `category`, `billing_cycle`, `status`, `renewal_status`, `low_utilization`, `renewing_within_days`, sorting, pagination)
   - `GET /subscriptions/{id}` — Get subscription detail
   - `PATCH /subscriptions/{id}` — Update subscription or license usage
   - `POST /subscriptions/{id}/renew` — Advance `next_renewal_date` using calendar-based math
 - **Dashboard & Analytics**
   - `GET /dashboard/summary` — All 12 KPI summary metrics, distributions, recent assets, and activity logs
   - `GET /dashboard/expenses` — INR expense totals, category breakdown, and license utilization analysis
-  - `GET /dashboard/upcoming-renewals?days=30` — Subscriptions renewing and warranties expiring within `days`
+  - `GET /dashboard/upcoming-renewals?days=30` — 7/15/30-day & expired subscription alerts + expiring warranties
+- **Reports & Exports**
+  - `GET /reports/summary` — Live summary metrics for selected date range
+  - `GET /reports/assets/export?format=csv|pdf` — Export IT asset inventory report
+  - `GET /reports/subscriptions/export?format=csv|pdf` — Export subscriptions & license report
+  - `GET /reports/expenses/export?format=csv|pdf` — Export monthly & annual expense report
 - **System**
   - `GET /health` — Service health check
 
