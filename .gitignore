@@ -16,6 +16,7 @@ node_modules/
 frontend/.next/
 frontend/out/
 frontend/build/
+next-env.d.ts
 .next/
 npm-debug.log*
 
